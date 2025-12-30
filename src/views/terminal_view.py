@@ -36,12 +36,20 @@ class TerminalView(ttk.Frame):
 
     def _setup_ui(self):
         """设置UI界面"""
-        # 使用原生tk.Frame替代ttk，彻底绕过样式系统，获得完美的无边框效果
-        self.main_container = tk.Frame(self, bg=self.glass_style.colors['background'])
+        # 玻璃边缘框架 - 1px 微妙边框增加质感
+        border_frame = tk.Frame(self, bg='#2A2A2E', padx=1, pady=1)
+        border_frame.pack(fill='both', expand=True)
+        
+        # 主容器
+        self.main_container = tk.Frame(border_frame, bg=self.glass_style.colors['background'])
         self.main_container.pack(fill='both', expand=True, padx=0, pady=0)
         
         # 创建工具栏
         self._create_toolbar()
+        
+        # 分隔线 - 微妙的水平线增加层次感
+        separator = tk.Frame(self.main_container, bg='#2C2C2E', height=1)
+        separator.pack(fill='x', padx=20)
         
         # 创建输出区域
         self._create_output_area()
@@ -55,55 +63,45 @@ class TerminalView(ttk.Frame):
     def _create_toolbar(self):
         """创建工具栏"""
         toolbar_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
-        toolbar_frame.pack(fill='x', padx=15, pady=(10, 5))
+        toolbar_frame.pack(fill='x', padx=20, pady=(15, 10))
         
         # 清屏按钮 - 使用Label模拟，完全无边框
         clear_btn = tk.Label(
             toolbar_frame, 
-            text='Clear', 
+            text='✕  Clear', 
             font=('Segoe UI', 9),
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['secondary_text'],
+            fg='#8E8E93',
             cursor='hand2'
         )
-        clear_btn.pack(side='left', padx=(0, 20))
+        clear_btn.pack(side='left', padx=(0, 25))
         clear_btn.bind('<Button-1>', lambda e: self.clear_output())
-        clear_btn.bind('<Enter>', lambda e: clear_btn.configure(fg='white'))
-        clear_btn.bind('<Leave>', lambda e: clear_btn.configure(fg=self.glass_style.colors['secondary_text']))
+        clear_btn.bind('<Enter>', lambda e: clear_btn.configure(fg='#0A84FF'))
+        clear_btn.bind('<Leave>', lambda e: clear_btn.configure(fg='#8E8E93'))
         
         # 复制按钮 - 使用Label模拟
         copy_btn = tk.Label(
             toolbar_frame, 
-            text='Copy',
+            text='⎘  Copy',
             font=('Segoe UI', 9),
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['secondary_text'],
+            fg='#8E8E93',
             cursor='hand2'
         )
-        copy_btn.pack(side='left', padx=(0, 20))
+        copy_btn.pack(side='left', padx=(0, 25))
         copy_btn.bind('<Button-1>', lambda e: self.copy_output())
-        copy_btn.bind('<Enter>', lambda e: copy_btn.configure(fg='white'))
-        copy_btn.bind('<Leave>', lambda e: copy_btn.configure(fg=self.glass_style.colors['secondary_text']))
+        copy_btn.bind('<Enter>', lambda e: copy_btn.configure(fg='#0A84FF'))
+        copy_btn.bind('<Leave>', lambda e: copy_btn.configure(fg='#8E8E93'))
         
-        # Shell类型标签
+        # Shell类型标签 - 带强调色
         shell_label = tk.Label(
             toolbar_frame, 
-            text='Shell: CMD',
+            text='● CMD',
             font=('Segoe UI', 9),
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['secondary_text']
+            fg='#30D158'  # 绿色表示活跃
         )
         shell_label.pack(side='right', padx=10)
-        
-        # 工作目录标签
-        dir_label = tk.Label(
-            toolbar_frame,
-            text='工作目录',
-            font=('Segoe UI', 9),
-            bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['secondary_text']
-        )
-        dir_label.pack(side='right', padx=10)
 
     def _create_output_area(self):
         """创建输出区域"""
@@ -155,35 +153,39 @@ class TerminalView(ttk.Frame):
 
     def _create_input_area(self):
         """创建输入区域"""
+        # 分隔线
+        separator = tk.Frame(self.main_container, bg='#2C2C2E', height=1)
+        separator.pack(fill='x', padx=20, pady=(10, 0))
+        
         # 使用原生tk.Frame
         input_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
-        input_frame.pack(fill='x', padx=15, pady=(5, 15))
+        input_frame.pack(fill='x', padx=20, pady=(15, 20))
         
-        # 提示符标签 - Floating arrow
+        # 提示符标签 - 带强调色的箭头
         prompt_label = tk.Label(
             input_frame, 
-            text='›',
-            font=('Segoe UI', 16, 'bold'),
+            text='❯',
+            font=('Consolas', 18, 'bold'),
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['primary']
+            fg='#0A84FF'  # 科技蓝
         )
-        prompt_label.pack(side='left', padx=(0, 10))
+        prompt_label.pack(side='left', padx=(0, 12))
         
-        # 命令输入框 - Completely invisible background
+        # 命令输入框
         self.command_entry = tk.Entry(
             input_frame,
-            font=('Consolas', 12), 
-            insertbackground=self.glass_style.colors['primary'],
+            font=('Consolas', 13), 
+            insertbackground='#0A84FF',
             insertwidth=2,
             relief='flat', 
             borderwidth=0,
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['text'],
-            selectbackground=self.glass_style.colors['secondary'],
-            selectforeground=self.glass_style.colors['text'],
+            fg='#E5E5E7',
+            selectbackground='#0A84FF',
+            selectforeground='white',
             highlightthickness=0
         )
-        self.command_entry.pack(side='left', fill='x', expand=True, padx=(0, 10))
+        self.command_entry.pack(side='left', fill='x', expand=True, padx=(0, 15))
         
         # 绑定事件
         self.command_entry.bind('<Return>', self._on_command_submit)
@@ -191,19 +193,19 @@ class TerminalView(ttk.Frame):
         self.command_entry.bind('<Down>', self._on_history_down)
         self.command_entry.bind('<Tab>', self._on_tab_complete)
         
-        # 执行按钮 - 使用Label模拟
+        # 执行按钮
         execute_btn = tk.Label(
             input_frame, 
-            text='Run',
-            font=('Segoe UI', 9),
+            text='▶',
+            font=('Segoe UI', 12),
             bg=self.glass_style.colors['background'],
-            fg=self.glass_style.colors['secondary_text'],
+            fg='#8E8E93',
             cursor='hand2'
         )
         execute_btn.pack(side='right', padx=(10, 0))
         execute_btn.bind('<Button-1>', lambda e: self._submit_command())
-        execute_btn.bind('<Enter>', lambda e: execute_btn.configure(fg='white'))
-        execute_btn.bind('<Leave>', lambda e: execute_btn.configure(fg=self.glass_style.colors['secondary_text']))
+        execute_btn.bind('<Enter>', lambda e: execute_btn.configure(fg='#0A84FF'))
+        execute_btn.bind('<Leave>', lambda e: execute_btn.configure(fg='#8E8E93'))
 
     def _on_command_submit(self, event=None):
         """命令提交事件"""
