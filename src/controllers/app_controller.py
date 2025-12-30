@@ -59,16 +59,16 @@ class AppController:
 
     def _configure_window(self):
         """配置窗口属性"""
-        # 获取窗口设置
-        width = self.settings_model.get('window_width', 1200)
-        height = self.settings_model.get('window_height', 800)
+        # 获取窗口设置 - 更宽更矮的比例
+        width = self.settings_model.get('window_width', 1400)
+        height = self.settings_model.get('window_height', 500)
         opacity = self.settings_model.get('window_opacity', 0.95)
         
         # 设置窗口大小
         self.root.geometry(f'{width}x{height}')
         
         # 设置窗口最小大小
-        self.root.minsize(800, 600)
+        self.root.minsize(800, 300)
         
         # 设置窗口透明度
         # 设置窗口透明度 (Base transparency for Tkinter)
@@ -94,13 +94,10 @@ class AppController:
 
     def _setup_ui(self):
         """设置UI界面"""
-        # 创建主容器
+        # 创建主容器 - 不再创建导航栏
         # Ensure 0 padding to avoid "ghost borders"
         self.main_container = ttk.Frame(self.root, style='Glass.TFrame')
         self.main_container.pack(fill='both', expand=True, padx=0, pady=0)
-        
-        # 创建导航栏
-        self._create_navbar()
         
         # 创建内容区域 - Apply Glass Style!
         self.content_frame = ttk.Frame(self.main_container, style='Glass.TFrame')
@@ -111,6 +108,31 @@ class AppController:
         
         # 默认显示终端视图
         self.show_terminal()
+        
+        # 绑定拖动到主容器
+        self.main_container.bind('<Button-1>', self.start_move)
+        self.main_container.bind('<B1-Motion>', self.do_move)
+        
+        # 窗口控制按钮 - 移到右上角简化版
+        from ..views.glass_style import GlassLabel
+        controls_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
+        controls_frame.place(relx=1.0, rely=0, anchor='ne', x=-10, y=10)
+        
+        # 关闭按钮
+        close_btn = tk.Label(controls_frame, text='×', font=('Segoe UI', 14), 
+                            bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        close_btn.pack(side='right', padx=5)
+        close_btn.bind('<Button-1>', lambda e: self.root.quit())
+        close_btn.bind('<Enter>', lambda e: close_btn.configure(fg='#FF453A'))
+        close_btn.bind('<Leave>', lambda e: close_btn.configure(fg='#8E8E93'))
+        
+        # 最小化按钮
+        min_btn = tk.Label(controls_frame, text='―', font=('Segoe UI', 10),
+                          bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        min_btn.pack(side='right', padx=5)
+        min_btn.bind('<Button-1>', lambda e: self.minimize_window())
+        min_btn.bind('<Enter>', lambda e: min_btn.configure(fg='white'))
+        min_btn.bind('<Leave>', lambda e: min_btn.configure(fg='#8E8E93'))
 
     def _create_navbar(self):
         """创建导航栏"""
@@ -254,38 +276,12 @@ class AppController:
         self.settings_view.pack_forget()
 
     def _update_nav_button(self, active_view: str):
-        """更新导航按钮状态"""
-        # Reset styles
-        self.terminal_btn.configure(style='Body.TLabel', foreground=self.glass_style.colors['secondary_text'])
-        self.history_btn.configure(style='Body.TLabel', foreground=self.glass_style.colors['secondary_text'])
-        self.settings_btn.configure(style='Body.TLabel', foreground=self.glass_style.colors['secondary_text'])
-        
-        # Set active style (using font/color changes on the label)
-        if active_view == 'terminal':
-            self.terminal_btn.configure(style='Subtitle.TLabel', foreground=self.glass_style.colors['primary'])
-        elif active_view == 'history':
-            self.history_btn.configure(style='Subtitle.TLabel', foreground=self.glass_style.colors['primary'])
-        elif active_view == 'settings':
-            self.settings_btn.configure(style='Subtitle.TLabel', foreground=self.glass_style.colors['primary'])
+        """更新导航按钮状态 - 现在是无操作，因为移除了导航栏"""
+        pass
 
     def _update_nav_hover(self, view: str):
-        """Restore style after hover leaves"""
-        # Determine if it's currently active
-        active = False
-        if view == 'terminal' and self.terminal_view.winfo_viewable(): active = True
-        if view == 'history' and self.history_view.winfo_viewable(): active = True
-        if view == 'settings' and self.settings_view.winfo_viewable(): active = True
-        
-        if not active:
-             # Reset to normal gray
-             if view == 'terminal': self.terminal_btn.configure(foreground=self.glass_style.colors['secondary_text'])
-             if view == 'history': self.history_btn.configure(foreground=self.glass_style.colors['secondary_text'])
-             if view == 'settings': self.settings_btn.configure(foreground=self.glass_style.colors['secondary_text'])
-        else:
-             # Reset to active color
-             if view == 'terminal': self.terminal_btn.configure(foreground=self.glass_style.colors['primary'])
-             if view == 'history': self.history_btn.configure(foreground=self.glass_style.colors['primary'])
-             if view == 'settings': self.settings_btn.configure(foreground=self.glass_style.colors['primary'])
+        """Restore style after hover leaves - 现在是无操作"""
+        pass
 
     def _on_command(self, command: str):
         """处理命令输入"""
