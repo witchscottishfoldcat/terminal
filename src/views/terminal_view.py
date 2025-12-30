@@ -17,6 +17,9 @@ class TerminalView(ttk.Frame):
 
     def __init__(self, master, glass_style: GlassStyle, 
                  on_command: Optional[Callable[[str], None]] = None,
+                 on_nav_terminal: Optional[Callable[[], None]] = None,
+                 on_nav_history: Optional[Callable[[], None]] = None,
+                 on_nav_settings: Optional[Callable[[], None]] = None,
                  **kwargs):
         """
         初始化终端视图
@@ -25,10 +28,14 @@ class TerminalView(ttk.Frame):
             master: 父容器
             glass_style: 玻璃样式对象
             on_command: 命令回调函数
+            on_nav_terminal/history/settings: 导航回调
         """
         super().__init__(master, **kwargs)
         self.glass_style = glass_style
         self.on_command = on_command
+        self.on_nav_terminal = on_nav_terminal
+        self.on_nav_history = on_nav_history
+        self.on_nav_settings = on_nav_settings
         self.history_index = -1
         self.command_history = []
         
@@ -81,6 +88,7 @@ class TerminalView(ttk.Frame):
             cursor='hand2'
         )
         settings_btn.pack(side='right', padx=8)
+        settings_btn.bind('<Button-1>', lambda e: self.on_nav_settings() if self.on_nav_settings else None)
         settings_btn.bind('<Enter>', lambda e: settings_btn.configure(fg='#0A84FF'))
         settings_btn.bind('<Leave>', lambda e: settings_btn.configure(fg='#8E8E93'))
         
@@ -94,6 +102,7 @@ class TerminalView(ttk.Frame):
             cursor='hand2'
         )
         history_btn.pack(side='right', padx=8)
+        history_btn.bind('<Button-1>', lambda e: self.on_nav_history() if self.on_nav_history else None)
         history_btn.bind('<Enter>', lambda e: history_btn.configure(fg='#0A84FF'))
         history_btn.bind('<Leave>', lambda e: history_btn.configure(fg='#8E8E93'))
         
@@ -107,6 +116,7 @@ class TerminalView(ttk.Frame):
             cursor='hand2'
         )
         terminal_btn.pack(side='right', padx=8)
+        terminal_btn.bind('<Button-1>', lambda e: self.on_nav_terminal() if self.on_nav_terminal else None)
 
 
     def _create_output_area(self):

@@ -231,7 +231,10 @@ class AppController:
         self.terminal_view = TerminalView(
             self.content_frame,
             self.glass_style,
-            on_command=self._on_command
+            on_command=self._on_command,
+            on_nav_terminal=self.show_terminal,
+            on_nav_history=self.show_history,
+            on_nav_settings=self.show_settings
         )
         
         # 历史记录视图
