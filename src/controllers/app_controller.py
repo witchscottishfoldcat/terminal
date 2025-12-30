@@ -109,9 +109,13 @@ class AppController:
         # 默认显示终端视图
         self.show_terminal()
         
-        # 绑定拖动到主容器
+        # 绑定拖动到主容器和内容区域
         self.main_container.bind('<Button-1>', self.start_move)
         self.main_container.bind('<B1-Motion>', self.do_move)
+        self.content_frame.bind('<Button-1>', self.start_move)
+        self.content_frame.bind('<B1-Motion>', self.do_move)
+        self.root.bind('<Button-1>', self.start_move)
+        self.root.bind('<B1-Motion>', self.do_move)
         
         # 窗口控制按钮 - 移到右上角简化版
         from ..views.glass_style import GlassLabel

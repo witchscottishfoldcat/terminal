@@ -57,11 +57,11 @@ class TerminalView(ttk.Frame):
         self._initialize_cursor()
     
     def _create_status_indicator(self):
-        """创建右下角状态指示器"""
+        """创建右下角状态指示器和迫你导航栏"""
         status_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
-        status_frame.place(relx=1.0, rely=1.0, anchor='se', x=-15, y=-10)
+        status_frame.place(relx=1.0, rely=1.0, anchor='se', x=-15, y=-8)
         
-        # Shell状态指示器 - 缩小版
+        # Shell状态指示器
         shell_label = tk.Label(
             status_frame, 
             text='● CMD',
@@ -69,7 +69,44 @@ class TerminalView(ttk.Frame):
             bg=self.glass_style.colors['background'],
             fg='#30D158'
         )
-        shell_label.pack(side='right')
+        shell_label.pack(side='right', padx=(10, 0))
+        
+        # 迭你导航栏 - Settings
+        settings_btn = tk.Label(
+            status_frame,
+            text='Settings',
+            font=('Segoe UI', 8),
+            bg=self.glass_style.colors['background'],
+            fg='#8E8E93',
+            cursor='hand2'
+        )
+        settings_btn.pack(side='right', padx=8)
+        settings_btn.bind('<Enter>', lambda e: settings_btn.configure(fg='#0A84FF'))
+        settings_btn.bind('<Leave>', lambda e: settings_btn.configure(fg='#8E8E93'))
+        
+        # 迭你导航栏 - History
+        history_btn = tk.Label(
+            status_frame,
+            text='History',
+            font=('Segoe UI', 8),
+            bg=self.glass_style.colors['background'],
+            fg='#8E8E93',
+            cursor='hand2'
+        )
+        history_btn.pack(side='right', padx=8)
+        history_btn.bind('<Enter>', lambda e: history_btn.configure(fg='#0A84FF'))
+        history_btn.bind('<Leave>', lambda e: history_btn.configure(fg='#8E8E93'))
+        
+        # 迭你导航栏 - Terminal (当前活跃)
+        terminal_btn = tk.Label(
+            status_frame,
+            text='Terminal',
+            font=('Segoe UI', 8),
+            bg=self.glass_style.colors['background'],
+            fg='#0A84FF',  # 活跃状态
+            cursor='hand2'
+        )
+        terminal_btn.pack(side='right', padx=8)
 
 
     def _create_output_area(self):
