@@ -242,7 +242,10 @@ class AppController:
             self.content_frame,
             self.glass_style,
             on_select=self._on_history_select,
-            on_run=self._run_history_command
+            on_run=self._run_history_command,
+            on_nav_terminal=self.show_terminal,
+            on_nav_history=self.show_history,
+            on_nav_settings=self.show_settings
         )
         
         # 设置视图
@@ -250,7 +253,10 @@ class AppController:
             self.content_frame,
             self.glass_style,
             on_save=self._on_settings_save,
-            on_reset=self._on_settings_reset
+            on_reset=self._on_settings_reset,
+            on_nav_terminal=self.show_terminal,
+            on_nav_history=self.show_history,
+            on_nav_settings=self.show_settings
         )
 
     def show_terminal(self):

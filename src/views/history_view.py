@@ -18,6 +18,9 @@ class HistoryView(ttk.Frame):
     def __init__(self, master, glass_style: GlassStyle,
                  on_select: Optional[Callable[[dict], None]] = None,
                  on_run: Optional[Callable[[str], None]] = None,
+                 on_nav_terminal: Optional[Callable[[], None]] = None,
+                 on_nav_history: Optional[Callable[[], None]] = None,
+                 on_nav_settings: Optional[Callable[[], None]] = None,
                  **kwargs):
         """
         初始化历史记录视图
@@ -27,11 +30,15 @@ class HistoryView(ttk.Frame):
             glass_style: 玻璃样式对象
             on_select: 选择记录回调
             on_run: 运行命令回调
+            on_nav_*: 导航回调
         """
         super().__init__(master, **kwargs)
         self.glass_style = glass_style
         self.on_select = on_select
         self.on_run = on_run
+        self.on_nav_terminal = on_nav_terminal
+        self.on_nav_history = on_nav_history
+        self.on_nav_settings = on_nav_settings
         self.history_records: List[Dict] = []
         self.current_record_id: Optional[int] = None
         
@@ -40,7 +47,7 @@ class HistoryView(ttk.Frame):
     def _setup_ui(self):
         """设置UI界面"""
         # 创建主容器
-        self.main_container = GlassFrame(self)
+        self.main_container = tk.Frame(self, bg=self.glass_style.colors['background'])
         self.main_container.pack(fill='both', expand=True, padx=10, pady=10)
         
         # 创建搜索栏
@@ -54,6 +61,41 @@ class HistoryView(ttk.Frame):
         
         # 创建操作栏
         self._create_action_bar()
+        
+        # 创建迭你导航栏
+        self._create_status_indicator()
+    
+    def _create_status_indicator(self):
+        """创建右下角迭你导航栏"""
+        status_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
+        status_frame.place(relx=1.0, rely=1.0, anchor='se', x=-5, y=-5)
+        
+        # Shell状态指示器
+        shell_label = tk.Label(status_frame, text='● CMD', font=('Segoe UI', 8),
+                              bg=self.glass_style.colors['background'], fg='#30D158')
+        shell_label.pack(side='right', padx=(10, 0))
+        
+        # Settings
+        settings_btn = tk.Label(status_frame, text='Settings', font=('Segoe UI', 8),
+                               bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        settings_btn.pack(side='right', padx=8)
+        settings_btn.bind('<Button-1>', lambda e: self.on_nav_settings() if self.on_nav_settings else None)
+        settings_btn.bind('<Enter>', lambda e: settings_btn.configure(fg='#0A84FF'))
+        settings_btn.bind('<Leave>', lambda e: settings_btn.configure(fg='#8E8E93'))
+        
+        # History (当前活跃)
+        history_btn = tk.Label(status_frame, text='History', font=('Segoe UI', 8),
+                              bg=self.glass_style.colors['background'], fg='#0A84FF', cursor='hand2')
+        history_btn.pack(side='right', padx=8)
+        history_btn.bind('<Button-1>', lambda e: self.on_nav_history() if self.on_nav_history else None)
+        
+        # Terminal
+        terminal_btn = tk.Label(status_frame, text='Terminal', font=('Segoe UI', 8),
+                               bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        terminal_btn.pack(side='right', padx=8)
+        terminal_btn.bind('<Button-1>', lambda e: self.on_nav_terminal() if self.on_nav_terminal else None)
+        terminal_btn.bind('<Enter>', lambda e: terminal_btn.configure(fg='#0A84FF'))
+        terminal_btn.bind('<Leave>', lambda e: terminal_btn.configure(fg='#8E8E93'))
 
     def _create_search_bar(self):
         """创建搜索栏"""

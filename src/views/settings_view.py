@@ -17,6 +17,9 @@ class SettingsView(ttk.Frame):
     def __init__(self, master, glass_style: GlassStyle,
                  on_save: Optional[callable] = None,
                  on_reset: Optional[callable] = None,
+                 on_nav_terminal: Optional[callable] = None,
+                 on_nav_history: Optional[callable] = None,
+                 on_nav_settings: Optional[callable] = None,
                  **kwargs):
         """
         初始化设置视图
@@ -26,11 +29,15 @@ class SettingsView(ttk.Frame):
             glass_style: 玻璃样式对象
             on_save: 保存回调
             on_reset: 重置回调
+            on_nav_*: 导航回调
         """
         super().__init__(master, **kwargs)
         self.glass_style = glass_style
         self.on_save = on_save
         self.on_reset = on_reset
+        self.on_nav_terminal = on_nav_terminal
+        self.on_nav_history = on_nav_history
+        self.on_nav_settings = on_nav_settings
         
         # 设置变量
         self._init_variables()
@@ -60,7 +67,7 @@ class SettingsView(ttk.Frame):
     def _setup_ui(self):
         """设置UI界面"""
         # 创建主容器
-        self.main_container = GlassFrame(self)
+        self.main_container = tk.Frame(self, bg=self.glass_style.colors['background'])
         self.main_container.pack(fill='both', expand=True, padx=10, pady=10)
         
         # 创建滚动容器
@@ -70,7 +77,7 @@ class SettingsView(ttk.Frame):
         scrollbar = ttk.Scrollbar(self.main_container, 
                                   orient='vertical',
                                   command=canvas.yview)
-        scroll_frame = GlassFrame(canvas)
+        scroll_frame = tk.Frame(canvas, bg=self.glass_style.colors['background'])
         
         scroll_frame.bind(
             "<Configure>",
@@ -90,6 +97,41 @@ class SettingsView(ttk.Frame):
         self._create_animation_section(scroll_frame)
         self._create_shell_section(scroll_frame)
         self._create_button_section(scroll_frame)
+        
+        # 创建迭你导航栏
+        self._create_status_indicator()
+    
+    def _create_status_indicator(self):
+        """创建右下角迭你导航栏"""
+        status_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
+        status_frame.place(relx=1.0, rely=1.0, anchor='se', x=-5, y=-5)
+        
+        # Shell状态指示器
+        shell_label = tk.Label(status_frame, text='● CMD', font=('Segoe UI', 8),
+                              bg=self.glass_style.colors['background'], fg='#30D158')
+        shell_label.pack(side='right', padx=(10, 0))
+        
+        # Settings (当前活跃)
+        settings_btn = tk.Label(status_frame, text='Settings', font=('Segoe UI', 8),
+                               bg=self.glass_style.colors['background'], fg='#0A84FF', cursor='hand2')
+        settings_btn.pack(side='right', padx=8)
+        settings_btn.bind('<Button-1>', lambda e: self.on_nav_settings() if self.on_nav_settings else None)
+        
+        # History
+        history_btn = tk.Label(status_frame, text='History', font=('Segoe UI', 8),
+                              bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        history_btn.pack(side='right', padx=8)
+        history_btn.bind('<Button-1>', lambda e: self.on_nav_history() if self.on_nav_history else None)
+        history_btn.bind('<Enter>', lambda e: history_btn.configure(fg='#0A84FF'))
+        history_btn.bind('<Leave>', lambda e: history_btn.configure(fg='#8E8E93'))
+        
+        # Terminal
+        terminal_btn = tk.Label(status_frame, text='Terminal', font=('Segoe UI', 8),
+                               bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
+        terminal_btn.pack(side='right', padx=8)
+        terminal_btn.bind('<Button-1>', lambda e: self.on_nav_terminal() if self.on_nav_terminal else None)
+        terminal_btn.bind('<Enter>', lambda e: terminal_btn.configure(fg='#0A84FF'))
+        terminal_btn.bind('<Leave>', lambda e: terminal_btn.configure(fg='#8E8E93'))
 
     def _create_theme_section(self, parent):
         """创建主题设置区块"""
