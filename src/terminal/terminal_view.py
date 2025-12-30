@@ -94,11 +94,22 @@ class ANSITerminalView(ttk.Frame):
         )
         self.terminal_canvas.pack(fill='both', expand=True)
 
-        # 绑定键盘事件（用于直接输入到 PTY）
-        self.terminal_canvas.bind('<Key>', self._on_canvas_key)
+        # 点击 Canvas 时聚焦到隐藏输入框
+        self.terminal_canvas.bind('<Button-1>', self._on_canvas_click)
 
-        # 绑定焦点事件，点击 Canvas 时获取焦点
-        self.terminal_canvas.bind('<Button-1>', lambda e: self.terminal_canvas.focus_set())
+        # 创建隐藏的输入框用于接收键盘输入
+        self.hidden_entry = tk.Entry(
+            canvas_frame,
+            width=1,
+            highlightthickness=0,
+            borderwidth=0
+        )
+        # 不显示这个输入框
+        self.hidden_entry.place(x=-100, y=-100)
+        # 绑定键盘事件
+        self.hidden_entry.bind('<Key>', self._on_hidden_entry_key)
+        # 绑定焦点事件
+        self.hidden_entry.bind('<FocusOut>', self._on_focus_out)
 
         # 初始化字符缓存（用于优化渲染）
         self._char_cache: Dict[str, int] = {}
@@ -127,27 +138,8 @@ class ANSITerminalView(ttk.Frame):
         # 获取格式化后的行数据
         lines = self.ansi_parser.get_lines()
 
-        # 如果有输入缓冲区内容，在当前光标位置显示
-        if self.input_buffer:
-            cursor_x, cursor_y = self.ansi_parser.get_cursor_position()
-            input_text = ''.join(self.input_buffer)
-
-            # 将输入文本添加到屏幕缓冲区用于显示
-            for i, char in enumerate(input_text):
-                x = cursor_x + i
-                y = cursor_y
-                # 检查是否超出屏幕范围
-                if y < self.rows and x < self.cols:
-                    # 更新该位置的字符用于显示
-                    if y < len(lines) and x < len(lines[y]):
-                        lines[y][x]['char'] = char
-
-            # 更新光标位置到输入文本末尾
-            self.cursor_x = cursor_x + len(input_text)
-            self.cursor_y = cursor_y
-        else:
-            # 没有输入时，使用 PTY 的光标位置
-            self.cursor_x, self.cursor_y = self.ansi_parser.get_cursor_position()
+        # 使用 PTY 的光标位置（PTY 会处理回显，所以我们不需要自己渲染输入）
+        self.cursor_x, self.cursor_y = self.ansi_parser.get_cursor_position()
 
         # 渲染每一行
         for y, line_chars in enumerate(lines):
@@ -239,36 +231,66 @@ class ANSITerminalView(ttk.Frame):
             self._render_cursor()
         self.after(500, self._blink_cursor)
 
-    def _on_canvas_key(self, event):
-        """Canvas 键盘事件（用于 PTY 模式）"""
-        # 处理特殊按键
-        if event.keysym == 'Return':
-            # 回车：将缓冲区内容发送到 PTY，然后清空缓冲区
-            if self.input_buffer and self.on_command:
-                command = ''.join(self.input_buffer)
-                self.on_command(command + '\r')
-                # 清空缓冲区
-                self.input_buffer.clear()
-                # 重新渲染（不显示输入缓冲区内容）
-                self._render_screen()
-        elif event.keysym == 'BackSpace':
-            # 退格：从缓冲区删除最后一个字符
-            if self.input_buffer:
-                self.input_buffer.pop()
-                # 重新渲染屏幕以更新显示
-                self._render_screen()
-        elif event.keysym == 'Tab':
-            # Tab：暂不处理自动补全
-            pass
-        elif event.keysym in ['Control_L', 'Control_R', 'Shift_L', 'Shift_R', 'Alt_L', 'Alt_R']:
-            # 修饰键，忽略
-            pass
-        elif len(event.char) == 1 and ord(event.char) >= 32:
-            # 普通可打印字符：添加到缓冲区并显示
-            self.input_buffer.append(event.char)
-            # 重新渲染屏幕以更新显示
-            self._render_screen()
+    def _on_hidden_entry_key(self, event):
+        """隐藏输入框的键盘事件（用于 PTY 模式）"""
+        # 直接发送所有按键到 PTY，让 PTY 处理回显
+        if self.on_command:
+            if event.keysym == 'Return':
+                self.on_command('\r')
+            elif event.keysym == 'BackSpace':
+                self.on_command('\b')
+            elif event.keysym == 'Tab':
+                self.on_command('\t')
+            elif event.keysym == 'Escape':
+                self.on_command('\x1b')
+            elif event.keysym in ['Up', 'Down', 'Left', 'Right']:
+                # 方向键 - 发送 ANSI 转义序列
+                arrows = {
+                    'Up': '\x1b[A',
+                    'Down': '\x1b[B',
+                    'Right': '\x1b[C',
+                    'Left': '\x1b[D'
+                }
+                self.on_command(arrows[event.keysym])
+            elif event.keysym in ['Home', 'End']:
+                # Home/End 键
+                if event.keysym == 'Home':
+                    self.on_command('\x1b[H')
+                else:
+                    self.on_command('\x1b[F')
+            elif event.keysym in ['Delete']:
+                self.on_command('\x1b[3~')
+            elif event.keysym in ['Prior', 'Next']:
+                # Page Up/Down
+                if event.keysym == 'Prior':
+                    self.on_command('\x1b[5~')
+                else:
+                    self.on_command('\x1b[6~')
+            elif event.keysym in ['Control_L', 'Control_R', 'Shift_L', 'Shift_R', 'Alt_L', 'Alt_R']:
+                # 修饰键，忽略
+                pass
+            elif event.keysym.startswith('F') and event.keysym[1:].isdigit():
+                # 功能键 F1-F12
+                f_keys = {
+                    'F1': '\x1bOP', 'F2': '\x1bOQ', 'F3': '\x1bOR', 'F4': '\x1bOS',
+                    'F5': '\x1b[15~', 'F6': '\x1b[17~', 'F7': '\x1b[18~', 'F8': '\x1b[19~',
+                    'F9': '\x1b[20~', 'F10': '\x1b[21~', 'F11': '\x1b[23~', 'F12': '\x1b[24~'
+                }
+                if event.keysym in f_keys:
+                    self.on_command(f_keys[event.keysym])
+            elif len(event.char) == 1:
+                # 普通字符直接发送
+                self.on_command(event.char)
+
         return 'break'
+
+    def _on_canvas_click(self, event):
+        """Canvas 点击事件 - 获取焦点到隐藏输入框"""
+        self.hidden_entry.focus_set()
+
+    def _on_focus_out(self, event):
+        """失去焦点时（可选处理）"""
+        pass
 
     def resize(self, cols: int, rows: int) -> None:
         """
@@ -289,9 +311,12 @@ class ANSITerminalView(ttk.Frame):
             self.on_resize(cols, rows)
 
     def set_focus(self):
-        """设置焦点到 Canvas（用于接收键盘输入）"""
-        self.terminal_canvas.focus_set()
-        self.terminal_canvas.bind('<Key>', self._on_canvas_key)
+        """设置焦点到隐藏输入框"""
+        self.after(100, self._do_focus)
+
+    def _do_focus(self):
+        """实际设置焦点"""
+        self.hidden_entry.focus_set()
 
     def append_output(self, text: str):
         """
