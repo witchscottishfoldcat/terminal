@@ -83,7 +83,7 @@ class ANSITerminalView(ttk.Frame):
         """创建终端 Canvas（用于 ANSI 渲染）"""
         # Canvas 框架
         canvas_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
-        canvas_frame.pack(fill='both', expand=True, padx=15, pady=(10, 5))
+        canvas_frame.pack(fill='both', expand=True, padx=15, pady=(5, 5))
 
         # 创建 Canvas（不设置固定尺寸，让它自适应）
         self.terminal_canvas = tk.Canvas(
@@ -154,9 +154,9 @@ class ANSITerminalView(ttk.Frame):
             for x, char_dict in enumerate(line_chars):
                 char = char_dict['char']
 
-                # 计算 Canvas 坐标
-                canvas_x = 5 + x * self.char_width
-                canvas_y = 5 + y * self.char_height
+                # 计算 Canvas 坐标（减少偏移量）
+                canvas_x = 2 + x * self.char_width
+                canvas_y = 2 + y * self.char_height
 
                 # 绘制字符背景（如果与默认背景不同）
                 bg_color = char_dict['bg']
@@ -197,9 +197,9 @@ class ANSITerminalView(ttk.Frame):
 
     def _render_cursor(self):
         """渲染光标（下划线样式）"""
-        # 计算光标位置
-        cursor_canvas_x = 5 + self.cursor_x * self.char_width
-        cursor_canvas_y = 5 + self.cursor_y * self.char_height
+        # 计算光标位置（使用与字符渲染相同的偏移）
+        cursor_canvas_x = 2 + self.cursor_x * self.char_width
+        cursor_canvas_y = 2 + self.cursor_y * self.char_height
 
         # 绘制光标下划线（2像素高）
         self.terminal_canvas.create_rectangle(

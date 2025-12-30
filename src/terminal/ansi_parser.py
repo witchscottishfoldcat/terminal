@@ -68,6 +68,8 @@ class ANSIParser:
 
         # 创建 pyte Screen 对象
         self.screen = pyte.Screen(cols, rows)
+        # 重置屏幕到初始状态
+        self.screen.reset()
         # 创建 pyte ByteStream 对象，用于解析 ANSI 序列
         self.stream = pyte.ByteStream(self.screen)
 
@@ -115,29 +117,61 @@ class ANSIParser:
         """
         formatted_lines = []
 
+        # 直接使用 screen.display 来获取文本内容
+        # 这是 pyte 推荐的方式，会自动处理所有边界情况
+        display_lines = self.screen.display
+
         for y in range(self.rows):
             line_chars = []
+
+            # 使用 display 来获取该行的文本
+            if y < len(display_lines):
+                line_text = display_lines[y]
+            else:
+                line_text = ''
+
+            # 逐个字符处理，从 buffer 获取样式信息
             for x in range(self.cols):
-                char = self.screen.buffer[y][x]
-                if not char:
-                    # 空字符也需要占位，使用空格和默认样式
-                    char_dict = {
-                        'char': ' ',
-                        'fg': self.colors['foreground'],
-                        'bg': self.colors['background'],
-                        'bold': False,
-                        'underline': False,
-                        'reverse': False,
-                    }
+                # 获取字符（从 display 或使用空格）
+                if x < len(line_text):
+                    char_text = line_text[x]
                 else:
-                    char_dict = {
-                        'char': char.data,
-                        'fg': self._get_color(char.fg, char.bold, is_foreground=True),
-                        'bg': self._get_color(char.bg, False, is_foreground=False),
-                        'bold': char.bold,
-                        'underline': char.underscore,  # pyte 使用 'underscore' 而非 'underline'
-                        'reverse': char.reverse,
-                    }
+                    char_text = ' '
+
+                # 尝试从 buffer 获取样式
+                if y < len(self.screen.buffer) and x < len(self.screen.buffer[y]):
+                    char = self.screen.buffer[y][x]
+                    if char:
+                        # 使用 buffer 中的字符数据
+                        char_text = char.data
+                        fg = self._get_color(char.fg, char.bold, is_foreground=True)
+                        bg = self._get_color(char.bg, False, is_foreground=False)
+                        bold = char.bold
+                        underline = char.underscore
+                        reverse = char.reverse
+                    else:
+                        # 使用默认样式
+                        fg = self.colors['foreground']
+                        bg = self.colors['background']
+                        bold = False
+                        underline = False
+                        reverse = False
+                else:
+                    # 超出 buffer 范围，使用默认样式
+                    fg = self.colors['foreground']
+                    bg = self.colors['background']
+                    bold = False
+                    underline = False
+                    reverse = False
+
+                char_dict = {
+                    'char': char_text,
+                    'fg': fg,
+                    'bg': bg,
+                    'bold': bold,
+                    'underline': underline,
+                    'reverse': reverse,
+                }
                 line_chars.append(char_dict)
 
             formatted_lines.append(line_chars)

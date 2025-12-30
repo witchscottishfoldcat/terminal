@@ -50,7 +50,7 @@ class AppController:
         # 配置窗口
         self._configure_window()
 
-        # 创建UI（先创建导航栏，但暂时不显示视图）
+        # 创建UI（先创建导航栏和内容框架）
         self._setup_ui()
 
         # 初始化 PTY 终端控制器（用于交互式命令）
@@ -59,8 +59,9 @@ class AppController:
             shell_cmd = 'powershell.exe -NoExit'
         else:
             shell_cmd = 'cmd.exe'
+        # 注意：使用 content_frame 作为 master，这样终端视图会正确填充内容区域
         self.terminal_controller = TerminalController(
-            self.root,
+            self.content_frame,
             self.glass_style,
             cols=120,
             rows=30,
