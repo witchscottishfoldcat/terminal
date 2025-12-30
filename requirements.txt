@@ -1,0 +1,11 @@
+# Python依赖包
+# 核心依赖
+# tkinter - Python内置GUI框架
+
+# 数据库
+# sqlite3 - Python内置
+
+# 其他工具
+# subprocess - Python内置
+# datetime - Python内置
+# json - Python内置

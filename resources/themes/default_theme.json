@@ -1,0 +1,19 @@
+{
+    "theme": "cyberpunk_neon",
+    "colors": {
+        "primary": ["#00D4FF", "#7B2CBF", "#E0AAFF"],
+        "background": ["#0A0E17", "#1A1F2E"],
+        "text": ["#E8EAF6", "#B0B8C6"],
+        "functional": ["#FF4757", "#FFA502", "#2ED573"]
+    },
+    "glass": {
+        "opacity": 0.85,
+        "blur_radius": 20,
+        "border_alpha": 0.3
+    },
+    "animations": {
+        "enabled": true,
+        "transition_duration": 300,
+        "hover_effect": true
+    }
+}
