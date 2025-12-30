@@ -60,30 +60,31 @@ class GlassStyle:
         
         # 玻璃面板
         style.configure('GlassPanel.TFrame',
-                       background=self.colors['secondary_bg'],
+                       background=self.colors['background'], # Force background match
                        relief='flat',
-                       borderwidth=self.glass_config['border_width'])
+                       borderwidth=0)
         
         # 导航栏
         style.configure('Nav.TFrame',
-                       background=self.colors['secondary_bg'],
+                       background=self.colors['background'], # Match main bg
                        relief='flat',
                        borderwidth=0)
         
         # 侧边栏
         style.configure('Sidebar.TFrame',
-                       background=self.colors['secondary_bg'],
+                       background=self.colors['background'],
                        relief='flat',
                        borderwidth=0)
 
     def _configure_button_styles(self, style: ttk.Style):
         """配置按钮样式"""
-        # 主要按钮
+        # 一般设置所有按钮无边框
+        style.layout('Primary.TButton', [('Button.focus', {'children': [('Button.padding', {'children': [('Button.label', {'side': 'left', 'expand': 1})], 'sticky': 'nswe'})], 'sticky': 'nswe'})])
         style.configure('Primary.TButton',
                        background=self.colors['primary'],
                        foreground=self.colors['background'],
                        borderwidth=0,
-                       focuscolor='none',
+                       focuscolor=self.colors['background'], # No focus ring
                        padding=(20, 10),
                        font=('Segoe UI', 10, 'bold'))
         
@@ -187,8 +188,8 @@ class GlassStyle:
         style.configure('Glass.TEntry',
                        fieldbackground=self.colors['background'],
                        foreground=self.colors['text'],
-                       borderwidth=1,
-                       relief='solid',
+                       borderwidth=0,
+                       relief='flat',
                        insertbackground=self.colors['primary'],
                        font=('Consolas', 11))
         
@@ -196,8 +197,8 @@ class GlassStyle:
         style.configure('Search.TEntry',
                        fieldbackground=self.colors['background'],
                        foreground=self.colors['text'],
-                       borderwidth=1,
-                       relief='solid',
+                       borderwidth=0,
+                       relief='flat',
                        insertbackground=self.colors['primary'],
                        font=('Segoe UI', 10))
 

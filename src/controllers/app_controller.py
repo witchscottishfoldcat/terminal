@@ -95,8 +95,9 @@ class AppController:
     def _setup_ui(self):
         """设置UI界面"""
         # 创建主容器
+        # Ensure 0 padding to avoid "ghost borders"
         self.main_container = ttk.Frame(self.root, style='Glass.TFrame')
-        self.main_container.pack(fill='both', expand=True)
+        self.main_container.pack(fill='both', expand=True, padx=0, pady=0)
         
         # 创建导航栏
         self._create_navbar()
