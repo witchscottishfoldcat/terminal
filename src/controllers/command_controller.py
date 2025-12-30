@@ -38,6 +38,8 @@ class CommandExecutor:
         """
         self.shell_type = shell_type.lower()
         self.current_dir = os.getcwd()
+        self.interactive_process = None  # 交互式进程
+        self.is_interactive = False  # 是否处于交互模式
 
     def set_working_directory(self, path: str):
         """设置工作目录"""
@@ -157,10 +159,51 @@ class CommandExecutor:
         exit_code = 0
         
         try:
+            # 获取系统环境变量，确保PATH等关键环境变量被传递
+            import os
+            env = os.environ.copy()
+
+            # 检测是否是特殊交互式命令（claude需要在新窗口中）
+            interactive_apps = ['claude', 'code', 'npm run', 'npx', 'python -i']
+            is_special_interactive = any(command.lower().startswith(app) for app in interactive_apps)
+
+            # 添加调试信息
+            if on_output:
+                on_output(f'[执行命令: {command}]')
+                on_output(f'[工作目录: {self.current_dir}]')
+                on_output(f'[Shell类型: {self.shell_type}]')
+
+            # 对于claude等特殊交互式命令，在新的控制台窗口中运行
+            if is_special_interactive and sys.platform == 'win32':
+                subprocess.Popen(
+                    f'start cmd /k "{command}"',
+                    shell=True,
+                    cwd=self.current_dir,
+                    env=env
+                )
+                if on_output:
+                    on_output(f'✓ 已在新窗口启动: {command}')
+                    on_output('提示: 请在新打开的窗口中使用Claude')
+                if on_complete:
+                    result = CommandResult(
+                        command=command,
+                        exit_code=0,
+                        stdout='',
+                        stderr='',
+                        duration=0.1,
+                        timestamp=start_time,
+                        status='success'
+                    )
+                    on_complete(result)
+                return
+
+            # 对于交互式命令（如python、node等），需要stdin支持
             if self.shell_type == 'powershell':
                 process = subprocess.Popen(
                     ['powershell', '-Command', command],
                     cwd=self.current_dir,
+                    env=env,
+                    stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,
@@ -177,6 +220,8 @@ class CommandExecutor:
                     command,
                     shell=True,
                     cwd=self.current_dir,
+                    env=env,
+                    stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,
@@ -188,12 +233,17 @@ class CommandExecutor:
             
             # 实时读取输出
             def read_output(pipe, callback, output_list):
-                for line in iter(pipe.readline, ''):
-                    if line:
-                        output_list.append(line)
-                        if callback:
-                            callback(line.rstrip())
-                pipe.close()
+                try:
+                    for line in iter(pipe.readline, ''):
+                        if line:
+                            output_list.append(line)
+                            if callback:
+                                callback(line.rstrip())
+                except Exception as e:
+                    if callback:
+                        callback(f'[读取输出错误: {str(e)}]')
+                finally:
+                    pipe.close()
             
             # 启动输出和错误读取线程
             stdout_thread = threading.Thread(
@@ -217,7 +267,10 @@ class CommandExecutor:
             stderr_thread.join()
             
         except Exception as e:
-            stderr_lines.append(str(e))
+            error_msg = f'执行命令失败: {str(e)}'
+            stderr_lines.append(error_msg)
+            if on_error:
+                on_error(error_msg)
             exit_code = -1
         
         duration = (datetime.now() - start_time).total_seconds()
@@ -267,3 +320,152 @@ class CommandExecutor:
             return True
         except:
             return False
+
+    def start_interactive_session(self, command: str,
+                               on_output: Optional[Callable[[str], None]] = None,
+                               on_error: Optional[Callable[[str], None]] = None,
+                               on_complete: Optional[Callable[[int], None]] = None):
+        """
+        启动交互式会话（如claude、python等）
+
+        Args:
+            command: 要执行的交互式命令
+            on_output: 输出回调
+            on_error: 错误回调
+            on_complete: 进程退出回调（传入退出码）
+        """
+        # 先结束现有会话
+        if self.interactive_process:
+            self.stop_session()
+
+        env = os.environ.copy()
+
+        try:
+            # 添加调试信息
+            if on_output:
+                on_output(f'[调试: 正在启动进程 {command}]')
+                on_output(f'[调试: 工作目录 {self.current_dir}]')
+
+            # 启动交互式进程
+            if self.shell_type == 'powershell':
+                self.interactive_process = subprocess.Popen(
+                    ['powershell', '-Command', command],
+                    cwd=self.current_dir,
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding='utf-8',
+                    errors='replace',
+                    bufsize=0  # 改为0以获得更快的响应
+                )
+            else:
+                default_encoding = sys.getdefaultencoding() if sys.platform != 'win32' else 'gbk'
+
+                self.interactive_process = subprocess.Popen(
+                    command,
+                    shell=True,
+                    cwd=self.current_dir,
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    encoding=default_encoding,
+                    errors='replace',
+                    bufsize=0  # 改为0以获得更快的响应
+                )
+
+            if on_output:
+                on_output(f'[调试: 进程已启动, PID={self.interactive_process.pid}]')
+
+            self.is_interactive = True
+
+            # 启动输出读取线程
+            def read_output():
+                try:
+                    while True:
+                        line = self.interactive_process.stdout.readline()
+                        if not line:
+                            break
+                        line = line.rstrip('\r\n')
+                        if line and on_output:
+                            on_output(line)
+                except Exception as e:
+                    if on_error:
+                        on_error(f'读取输出错误: {str(e)}')
+
+            def read_error():
+                try:
+                    while True:
+                        line = self.interactive_process.stderr.readline()
+                        if not line:
+                            break
+                        line = line.rstrip('\r\n')
+                        if line and on_error:
+                            on_error(line)
+                except Exception as e:
+                    if on_error:
+                        on_error(f'读取错误错误: {str(e)}')
+
+            threading.Thread(target=read_output, daemon=True).start()
+            threading.Thread(target=read_error, daemon=True).start()
+
+            # 监控进程退出
+            def wait_for_exit():
+                exit_code = self.interactive_process.wait()
+                if on_output:
+                    on_output(f'[调试: 进程已退出, 退出码={exit_code}]')
+                self.is_interactive = False
+                if on_complete:
+                    on_complete(exit_code)
+
+            threading.Thread(target=wait_for_exit, daemon=True).start()
+
+            return True
+
+        except Exception as e:
+            error_msg = f'启动交互式会话失败: {str(e)}'
+            if on_error:
+                on_error(error_msg)
+            return False
+
+    def send_input(self, text: str):
+        """
+        向交互式进程发送输入
+
+        Args:
+            text: 要发送的文本
+        """
+        if self.interactive_process and self.is_interactive:
+            try:
+                # Windows需要\r\n作为换行
+                input_text = text + '\r\n'
+                self.interactive_process.stdin.write(input_text)
+                self.interactive_process.stdin.flush()
+                return True
+            except Exception as e:
+                return False
+        else:
+            print(f'[调试: 没有活跃的会话]')
+            return False
+
+    def stop_session(self):
+        """停止当前的交互式会话"""
+        if self.interactive_process and self.is_interactive:
+            try:
+                self.interactive_process.terminate()
+                self.interactive_process.wait(timeout=2)
+            except:
+                try:
+                    self.interactive_process.kill()
+                except:
+                    pass
+
+            self.interactive_process = None
+            self.is_interactive = False
+
+    def is_in_session(self) -> bool:
+        """检查是否处于交互式会话中"""
+        return self.is_interactive and self.interactive_process is not None

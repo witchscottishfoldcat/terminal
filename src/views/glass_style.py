@@ -29,6 +29,9 @@ class GlassStyle:
             'success': '#30D158',
             'warning': '#FFD60A',
             'error': '#FF453A',
+            'cursor': '#0A84FF',        # Terminal cursor color (matches accent)
+            'bold_foreground': '#FFFFFF',
+            'bold_background': '#1C1C1E',
             'glass_bg': 'rgba(28, 28, 30, 0.60)', # More transparent, subtle
             'glass_border': '#333333'  # Almost invisible
         }

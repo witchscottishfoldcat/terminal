@@ -335,8 +335,8 @@ class TerminalView(ttk.Frame):
         # 设置焦点到输入框，使光标开始闪烁
         self.command_entry.focus_set()
 
-        # 绑定窗口点击事件，确保点击任何位置都聚焦到输入框
-        self.master.bind('<Button-1>', lambda e: self.command_entry.focus_set())
+        # 绑定输出区域点击事件，点击输出区域时聚焦到输入框
+        self.output_text.bind('<Button-1>', lambda e: self.command_entry.focus_set())
 
         # 设置初始提示文字
         self.command_entry.insert(0, '')

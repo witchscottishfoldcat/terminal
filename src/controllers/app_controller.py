@@ -20,6 +20,7 @@ from ..views.terminal_view import TerminalView
 from ..views.history_view import HistoryView
 from ..views.settings_view import SettingsView
 from ..utils.window_effect import WindowEffect
+from ..terminal.terminal_controller import TerminalController
 
 
 class AppController:
@@ -28,32 +29,56 @@ class AppController:
     def __init__(self):
         """初始化应用控制器"""
         self.root = tk.Tk()
+        self.interactive_command = None  # 当前交互式命令
         self.root.title('玻璃拟态终端 - Glass Terminal')
-        
+
         # 初始化数据库
         self.db = Database()
-        
+
         # 初始化模型
         self.history_model = CommandHistory(self.db)
         self.settings_model = Settings()
         self.bookmark_model = ProjectBookmark(self.db)
-        
-        # 初始化命令执行器
-        shell_type = self.settings_model.get('shell_type', 'cmd')
+
+        # 初始化命令执行器（用于普通命令）
+        shell_type = self.settings_model.get('shell_type', 'powershell')
         self.executor = CommandExecutor(shell_type=shell_type)
-        
+
         # 初始化样式
         self.glass_style = GlassStyle(self.settings_model)
-        
+
         # 配置窗口
         self._configure_window()
-        
-        # 创建UI
+
+        # 创建UI（先创建导航栏，但暂时不显示视图）
         self._setup_ui()
-        
+
+        # 初始化 PTY 终端控制器（用于交互式命令）
+        # PowerShell 使用 -NoProfile 加速启动，但需要虚拟终端支持 ANSI
+        if shell_type == 'powershell':
+            shell_cmd = 'powershell.exe -NoExit'
+        else:
+            shell_cmd = 'cmd.exe'
+        self.terminal_controller = TerminalController(
+            self.root,
+            self.glass_style,
+            cols=120,
+            rows=30,
+            shell=shell_cmd,
+            on_nav_terminal=self.show_terminal,
+            on_nav_history=self.show_history,
+            on_nav_settings=self.show_settings
+        )
+
+        # 创建各个视图（现在 TerminalController 已经创建）
+        self._create_views()
+
+        # 默认显示终端视图
+        self.show_terminal()
+
         # 加载历史记录
         self._load_history()
-        
+
         # 当前命令ID（用于更新历史记录）
         self.current_command_id: Optional[int] = None
 
@@ -94,21 +119,14 @@ class AppController:
 
     def _setup_ui(self):
         """设置UI界面"""
-        # 创建主容器 - 不再创建导航栏
-        # Ensure 0 padding to avoid "ghost borders"
+        # 创建主容器
         self.main_container = ttk.Frame(self.root, style='Glass.TFrame')
         self.main_container.pack(fill='both', expand=True, padx=0, pady=0)
-        
-        # 创建内容区域 - Apply Glass Style!
+
+        # 创建内容区域（直接使用主容器，无顶部导航栏）
         self.content_frame = ttk.Frame(self.main_container, style='Glass.TFrame')
         self.content_frame.pack(fill='both', expand=True)
-        
-        # 创建各个视图
-        self._create_views()
-        
-        # 默认显示终端视图
-        self.show_terminal()
-        
+
         # 绑定拖动到主容器和内容区域
         self.main_container.bind('<Button-1>', self.start_move)
         self.main_container.bind('<B1-Motion>', self.do_move)
@@ -116,20 +134,20 @@ class AppController:
         self.content_frame.bind('<B1-Motion>', self.do_move)
         self.root.bind('<Button-1>', self.start_move)
         self.root.bind('<B1-Motion>', self.do_move)
-        
-        # 窗口控制按钮 - 移到右上角简化版
+
+        # 添加窗口控制按钮（右上角）
         from ..views.glass_style import GlassLabel
         controls_frame = tk.Frame(self.main_container, bg=self.glass_style.colors['background'])
         controls_frame.place(relx=1.0, rely=0, anchor='ne', x=-10, y=10)
-        
+
         # 关闭按钮
-        close_btn = tk.Label(controls_frame, text='×', font=('Segoe UI', 14), 
+        close_btn = tk.Label(controls_frame, text='×', font=('Segoe UI', 14),
                             bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
         close_btn.pack(side='right', padx=5)
         close_btn.bind('<Button-1>', lambda e: self.root.quit())
         close_btn.bind('<Enter>', lambda e: close_btn.configure(fg='#FF453A'))
         close_btn.bind('<Leave>', lambda e: close_btn.configure(fg='#8E8E93'))
-        
+
         # 最小化按钮
         min_btn = tk.Label(controls_frame, text='―', font=('Segoe UI', 10),
                           bg=self.glass_style.colors['background'], fg='#8E8E93', cursor='hand2')
@@ -138,105 +156,11 @@ class AppController:
         min_btn.bind('<Enter>', lambda e: min_btn.configure(fg='white'))
         min_btn.bind('<Leave>', lambda e: min_btn.configure(fg='#8E8E93'))
 
-    def _create_navbar(self):
-        """创建导航栏"""
-        navbar = ttk.Frame(self.main_container, style='Nav.TFrame')
-        navbar.pack(fill='x', padx=0, pady=0)
-        
-        # Logo/标题
-        title_label = ttk.Label(
-            navbar,
-            text='🔮 Glass Terminal',
-            font=('Segoe UI', 12, 'bold'),
-            background=self.glass_style.colors['secondary_bg'],
-            foreground=self.glass_style.colors['primary']
-        )
-        title_label.pack(side='left', padx=20, pady=10)
-        
-        # 导航按钮容器
-        nav_buttons = ttk.Frame(navbar, style='Nav.TFrame')
-        nav_buttons.pack(side='left', padx=20)
-        
-        # 使用 GlassLabel 代替 Button 以获得绝对的无边框效果
-        # 终端按钮
-        from ..views.glass_style import GlassLabel
-        
-        self.terminal_btn = GlassLabel(
-            nav_buttons,
-            text='Terminal',
-            style='Subtitle.TLabel'
-        )
-        self.terminal_btn.pack(side='left', padx=15)
-        self.terminal_btn.bind('<Button-1>', lambda e: self.show_terminal())
-        self.terminal_btn.bind('<Enter>', lambda e: self.terminal_btn.configure(foreground='white'))
-        self.terminal_btn.bind('<Leave>', lambda e: self._update_nav_hover('terminal'))
-        
-        # 历史记录按钮
-        self.history_btn = GlassLabel(
-            nav_buttons,
-            text='History',
-            style='Body.TLabel'
-        )
-        self.history_btn.pack(side='left', padx=15)
-        self.history_btn.bind('<Button-1>', lambda e: self.show_history())
-        self.history_btn.bind('<Enter>', lambda e: self.history_btn.configure(foreground='white'))
-        self.history_btn.bind('<Leave>', lambda e: self._update_nav_hover('history'))
-        
-        # 设置按钮
-        self.settings_btn = GlassLabel(
-            nav_buttons,
-            text='Settings',
-            style='Body.TLabel'
-        )
-        self.settings_btn.pack(side='left', padx=15)
-        self.settings_btn.bind('<Button-1>', lambda e: self.show_settings())
-        self.settings_btn.bind('<Enter>', lambda e: self.settings_btn.configure(foreground='white'))
-        self.settings_btn.bind('<Leave>', lambda e: self._update_nav_hover('settings'))
-        
-        # 工作目录显示 - Minimalist
-        self.working_dir_label = GlassLabel(
-            navbar,
-            text=f'{os.getcwd()}', # Clean text
-            style='Small.TLabel'
-        )
-        self.working_dir_label.pack(side='right', padx=10, pady=10)
-        
-        # Window Controls (Close/Minimize)
-        controls_frame = ttk.Frame(navbar, style='Nav.TFrame')
-        controls_frame.pack(side='right', padx=5)
-        
-        # Close Button (X)
-        self.close_btn = GlassLabel(controls_frame, text='✕', style='Body.TLabel')
-        self.close_btn.pack(side='right', padx=8)
-        self.close_btn.bind('<Button-1>', lambda e: self.root.quit())
-        self.close_btn.bind('<Enter>', lambda e: self.close_btn.configure(foreground='#FF453A')) # Red hover
-        self.close_btn.bind('<Leave>', lambda e: self.close_btn.configure(foreground=self.glass_style.colors['secondary_text']))
-        
-        # Minimize Button (-)
-        self.min_btn = GlassLabel(controls_frame, text='―', style='Body.TLabel')
-        self.min_btn.pack(side='right', padx=8)
-        self.min_btn.bind('<Button-1>', lambda e: self.minimize_window())
-        self.min_btn.bind('<Enter>', lambda e: self.min_btn.configure(foreground='white'))
-        self.min_btn.bind('<Leave>', lambda e: self.min_btn.configure(foreground=self.glass_style.colors['secondary_text']))
-
-        # Bind Dragging to Navbar
-        navbar.bind('<Button-1>', self.start_move)
-        navbar.bind('<B1-Motion>', self.do_move)
-        title_label.bind('<Button-1>', self.start_move)
-        title_label.bind('<B1-Motion>', self.do_move)
-
     def _create_views(self):
         """创建各个视图"""
-        # 终端视图
-        self.terminal_view = TerminalView(
-            self.content_frame,
-            self.glass_style,
-            on_command=self._on_command,
-            on_nav_terminal=self.show_terminal,
-            on_nav_history=self.show_history,
-            on_nav_settings=self.show_settings
-        )
-        
+        # PTY 终端视图（从 TerminalController 获取）
+        self.terminal_view = self.terminal_controller.get_terminal_view()
+
         # 历史记录视图
         self.history_view = HistoryView(
             self.content_frame,
@@ -247,7 +171,7 @@ class AppController:
             on_nav_history=self.show_history,
             on_nav_settings=self.show_settings
         )
-        
+
         # 设置视图
         self.settings_view = SettingsView(
             self.content_frame,
@@ -263,21 +187,18 @@ class AppController:
         """显示终端视图"""
         self._hide_all_views()
         self.terminal_view.pack(fill='both', expand=True)
-        self._update_nav_button('terminal')
         self.terminal_view.set_focus()
 
     def show_history(self):
         """显示历史记录视图"""
         self._hide_all_views()
         self.history_view.pack(fill='both', expand=True)
-        self._update_nav_button('history')
         self._refresh_history()
 
     def show_settings(self):
         """显示设置视图"""
         self._hide_all_views()
         self.settings_view.pack(fill='both', expand=True)
-        self._update_nav_button('settings')
         # 加载当前设置
         settings = self.settings_model.to_dict()
         self.settings_view.load_settings(settings)
@@ -288,54 +209,17 @@ class AppController:
         self.history_view.pack_forget()
         self.settings_view.pack_forget()
 
-    def _update_nav_button(self, active_view: str):
-        """更新导航按钮状态 - 现在是无操作，因为移除了导航栏"""
-        pass
-
-    def _update_nav_hover(self, view: str):
-        """Restore style after hover leaves - 现在是无操作"""
-        pass
-
     def _on_command(self, command: str):
-        """处理命令输入"""
-        # 显示命令
-        self.terminal_view.append_command(command)
-        
+        """处理命令输入 - 通过 PTY 终端执行所有命令"""
         # 添加到历史记录
-        self.current_command_id = self.history_model.add(
-            command,
-            self.executor.current_dir
-        )
-        
-        # 执行命令
-        self.executor.execute(
-            command,
-            on_output=self._on_output,
-            on_error=self._on_error,
-            on_complete=self._on_complete
-        )
-
-    def _on_output(self, text: str):
-        """处理标准输出"""
-        self.terminal_view.append_output(text, 'output')
-
-    def _on_error(self, text: str):
-        """处理错误输出"""
-        self.terminal_view.append_output(text, 'error')
-
-    def _on_complete(self, result: CommandResult):
-        """处理命令完成"""
-        # 显示结果
-        self.terminal_view.append_result(result)
-        
-        # 更新历史记录
-        if self.current_command_id:
-            self.history_model.update_result(
-                self.current_command_id,
-                result.exit_code,
-                result.stdout + result.stderr,
-                result.duration
+        if command.strip():
+            self.current_command_id = self.history_model.add(
+                command,
+                self.executor.current_dir
             )
+
+        # 通过 PTY 终端控制器执行命令
+        self.terminal_controller.execute_command(command)
 
     def _load_history(self):
         """加载历史记录"""
@@ -445,5 +329,10 @@ class AppController:
 
     def __del__(self):
         """析构函数"""
+        # 清理 PTY 终端资源
+        if hasattr(self, 'terminal_controller'):
+            self.terminal_controller.terminate()
+
+        # 关闭数据库
         if hasattr(self, 'db'):
             self.db.close()

@@ -9,3 +9,7 @@
 # subprocess - Python内置
 # datetime - Python内置
 # json - Python内置
+
+# PTY 终端支持
+pywinpty>=2.0.0  # Windows 伪终端支持
+pyte>=0.8.0      # ANSI 转义序列解析器
